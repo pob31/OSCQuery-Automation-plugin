@@ -347,7 +347,7 @@ namespace oqa::core
 
         /*  Per argument, for a toggle: the state last given to the wire (0 or
             1), or -1 when that is not known: at the start, after the device
-            said something itself, after it came back from a restart. A host
+            said another state itself, after it came back from a restart. A host
             move that leaves the state where it is has nothing to send: 0.2,
             0.4 and 0.49 are one F, not three (Julien Bayle's retest of
             ec6725c, 2.12). Network thread; the Device thread writes -1. */
@@ -1505,8 +1505,22 @@ namespace oqa::core
                     if (! g->driven[i])
                         g->latest[i].store (boolean ? (v.getBool() ? 1.0 : 0.0) : v.asDouble(), std::memory_order_relaxed);
 
-                    //  The device has spoken: what the host last sent is no longer known to be its state (2.12).
-                    g->toggleSent[i].store (-1, std::memory_order_relaxed);
+                    /*  The device says another state than the one last sent: what
+                        the host sent is no longer known to be what it holds
+                        (2.12). The same state is an echo, or agrees with one,
+                        and leaves the record as it is: forgotten then too, a
+                        device that echoes every write (libossia's in Max) was
+                        sent the state again at each host move (retest of
+                        a46d285). Exchanged only if the network thread has not
+                        recorded a newer state meanwhile. */
+                    if (g->driven[i] && g->slots[i].isToggle())
+                    {
+                        const auto said = g->slots[i].hostValue (v);
+                        auto known = g->toggleSent[i].load (std::memory_order_relaxed);
+
+                        if (said.has_value() && known != (*said >= 0.5f ? 1 : 0))
+                            g->toggleSent[i].compare_exchange_strong (known, static_cast<std::int8_t> (-1), std::memory_order_relaxed);
+                    }
 
                     if (g->receiver[i] < 0)
                         continue;

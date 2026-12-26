@@ -24,6 +24,8 @@
       2.7   an ACCESS that changed across a restart was ignored
       2.8   with the incoming ring full, the newest value was the one lost
       2.12  a toggle was sent again at every host move, its state unchanged
+            (and, in the retest of a46d285, still was against a device that
+            echoes what it is sent)
 
     A device that restarts is a mock stopped and started on a port of the
     test's choosing, so its HTTP address stays and the rest is new.
@@ -296,6 +298,84 @@ TEST_CASE ("retest 2.12: a toggle is sent when its state changes, not at every h
     REQUIRE (waitUntil ([&] { return one.pollReceived ([] (int, float) {}) > 0; }));
     post (1.0f);
     CHECK (sent (rig) == 3);
+    post (0.3f);
+    REQUIRE (waitUntil ([&] { return sent (rig) == 4; }));
+}
+
+TEST_CASE ("retest 2.12, against a device that echoes: the echo of a toggle's own state does not make the next host move send it again")
+{
+    /*  As libossia's Max objects do: every write comes back over LISTEN. The
+        echo is the state just sent, so it says nothing new; taken for the
+        device's own word, it made 9 host moves of 11 go out (Julien Bayle's
+        retest of a46d285). */
+    oqatest::MockDevice::Options options;
+    options.echoDelayMs = 10;
+    Rig rig (options);
+    const auto& mute = rig.leafWhere (isToggle);
+
+    Instance one (api(), 4, "retest-toggle-echo");
+    std::string why;
+    REQUIRE (one.bind (0, mute, 0, one.addDevice (rig.device ("retest-toggle-echo")), why));
+    one.setDirection (0, Direction::both);
+    one.connect();
+    rig.waitReady (one);
+    rig.settleListen (one, 1);
+
+    const auto heard = [&] { return static_cast<int> (Rig::deviceStatus (one).getProperty ("values_received", 0)); };
+
+    float values[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    const auto post = [&] (float value)
+    {
+        values[0] = value;
+        one.processBlock (values, 4);
+        sleepMs (120);                          // a flush, and an echo if there was one
+        one.pollReceived ([] (int, float) {});
+    };
+
+    post (0.0f);
+    REQUIRE (sent (rig) == 0);
+
+    /*  The report's eleven moves: off, on, off. Each change goes out once, and
+        its echo is in before the next move is made. */
+    const auto change = [&] (float value, int expected)
+    {
+        const int before = heard();
+        post (value);
+        REQUIRE (waitUntil ([&] { return sent (rig) == expected; }));
+        REQUIRE (waitUntil ([&] { return heard() > before; }));
+        one.pollReceived ([] (int, float) {});
+    };
+
+    change (0.2f, 1);
+    post (0.4f);
+    post (0.49f);
+    CHECK (sent (rig) == 1);
+
+    change (0.5f, 2);
+    post (0.51f);
+    post (0.9f);
+    post (1.0f);
+    post (0.6f);
+    post (0.5f);
+    CHECK (sent (rig) == 2);
+
+    change (0.49f, 3);
+    post (0.1f);
+    CHECK (sent (rig) == 3);
+
+    /*  The host's hold runs out with the echo kept aside: "off" is not 0.1,
+        but it is the state 0.1 stands for, and is not sent again either. */
+    sleepMs (300);
+    one.processBlock (values, 4);
+    sleepMs (120);
+    CHECK (sent (rig) == 3);
+
+    /*  The device switches it on itself: that is another state than the one
+        sent, so the host's next move below the half is said. */
+    const int before = heard();
+    REQUIRE (rig.mock.setValue (mute.fullPath, { true }));
+    REQUIRE (waitUntil ([&] { return heard() > before; }));
     post (0.3f);
     REQUIRE (waitUntil ([&] { return sent (rig) == 4; }));
 }
