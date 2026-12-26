@@ -339,6 +339,32 @@ Also better: a host move 1 s after a same-port reconnection was not sent by `ec6
 - Writes from a client to the plugin's own server.
 - The stalled crossing (2.3) with the script. The script cannot stall the DAW's message thread.
 
+## 5. Status on 2026-12-26: what was fixed, what waits for libossia
+
+Added by Pierre-Olivier Boulant's Claude Code session. The sections above are the report as received and are unchanged. Items not listed here have not been worked on since the report.
+
+### Fixed
+
+Each has a test in `tests/core/RetestTests.cpp` that fails without the fix. No check of either against Max, TouchDesigner or prism-oscquery is recorded here yet.
+
+| Item | Pull request | What changed |
+| --- | --- | --- |
+| N1 Burst written back to the server | #11, merged | A host parameter read while the message thread is applying a burst is no longer taken for a host move; the next block decides. |
+| 2.12 Boolean resent against a server that echoes | #13, open | The state last sent is forgotten only when the server says another state, as the report suggests. The echo of the same state changes nothing. |
+
+### Waiting for libossia
+
+libossia's `master` was read at `54ed502c7` (2026-12-25), after its new network stack was merged ([ossia/libossia#876](https://github.com/ossia/libossia/pull/876)). Read only: the plugin was not run against a build of it.
+
+| Item | What it waits for | State on `master` |
+| --- | --- | --- |
+| 2.10 No sender port declared (`START_OSC_STREAMING`) | [ossia/libossia#1010](https://github.com/ossia/libossia/pull/1010), open | The command keeps its form. The asio server, which the Max objects use, does not yet know which client a value came from, so declaring the ports would not stop the echo. #1010 adds that as an option, off by default, so the Max objects must also turn it on. |
+| 2.13 No client name (`CLIENT_NAME`) | [ossia/libossia#1008](https://github.com/ossia/libossia/pull/1008), open | Not on `master`. The pull request has the form this report describes, off by default, and declared in `EXTENSIONS` when on. |
+
+**What 2.10 will need in the plugin.** The command is ignored without `LOCAL_SERVER_PORT`, a UDP port to receive on. Once it is accepted, the server sends every value that is not `CRITICAL` to that port instead of over the WebSocket. The plugin ignores UDP values for a device it is listening to over the WebSocket (`Registry::Impl::route`), so sending the command alone would stop recording from that device. The receiving side has to change with it, and a firewall that blocks the incoming UDP has to be considered.
+
+**The new network stack, from reading it.** Nothing found that stops the plugin from connecting: the server closes the connection after each HTTP reply, so 2.9 does not apply to it, and it reports an IPv4 `WS_IP` to an IPv4 client. Booleans are now served with `VALUE` `true` or `false`, where it was `null`.
+
 ## Appendix: `oscquery_repro.py`
 
 Unchanged since the `ec6725c` report. Save it as `oscquery_repro.py`.
