@@ -567,8 +567,8 @@ These change what the plugin is specified to do; the PRD is amended in place, da
 | Item | Status |
 | --- | --- |
 | 2.9 A server keeping its HTTP connection open | Not fixed. Low priority: such a server breaks HTTP/1.1. Reading `Content-Length`, or the end of a chunked body, would make the client robust to it. |
-| 2.10 No sender port declared (`START_OSC_STREAMING`) | Waiting for the libossia update from Jean-Michaël Celerier, so that the extension is adopted in the form libossia settles on. |
-| 2.13 No client name (`CLIENT_NAME`) | Waiting, for the same reason. |
+| 2.10 No sender port declared (`START_OSC_STREAMING`) | Waiting for the libossia update from Jean-Michaël Celerier, so that the extension is adopted in the form libossia settles on. Where that stands on 2026-12-26: section 5 of `Plugin_retest_a46d285.md`. |
+| 2.13 No client name (`CLIENT_NAME`) | Waiting, for the same reason; see the same section. |
 | Section 3, a saved address dropped after one refusal | Not addressed. The plugin moves to the device announced over DNS-SD and saves its address, so a relay, tunnel or chosen interface the user entered is lost. Needs a decision: try the saved address longer, or keep a typed address as the user's choice. |
 | Section 1, `RtCheckTests` failing in Release | Not addressed. As the report says, probably an allocation optimised away. The CI runs them in Debug only. |
 | The AU's "Current program is -1" pluginval warning | Not addressed; unchanged since before this report. |

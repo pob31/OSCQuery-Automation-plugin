@@ -101,6 +101,18 @@ TEST_CASE ("clap server: a datagram to a slot's path binds it with no gui, and t
     const auto slotPath = ns::slotPath (static_cast<unsigned long> (id), 3) + "/" + ns::path;
     REQUIRE (waitUntil ([&] { return oqatest::get (port, slotPath).status == 200; }));
 
+    /*  And has read the device's tree: a bind made before that is refused, as
+        its path is not known to exist yet (lost once on a Windows runner,
+        2026-12-26). */
+    REQUIRE (waitUntil ([&]
+    {
+        const auto* ext = plugin.extension<oqa_clap_status_t> (OQA_CLAP_EXT_STATUS);
+        const auto own = juce::JSON::parse (juce::String (ext->status_json (plugin.get())));
+        const auto* devices = own.getProperty ("devices", {}).getArray();
+        return devices != nullptr && ! devices->isEmpty()
+            && static_cast<bool> (devices->getReference (0).getProperty ("tree_loaded", false));
+    }));
+
     /*  Before: hidden, (unbound). */
     const auto* params = plugin.extension<clap_plugin_params_t> (CLAP_EXT_PARAMS);
     REQUIRE (params != nullptr);
