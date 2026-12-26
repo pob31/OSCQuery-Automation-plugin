@@ -350,7 +350,7 @@ Each has a test in `tests/core/RetestTests.cpp` that fails without the fix. No c
 | Item | Pull request | What changed |
 | --- | --- | --- |
 | N1 Burst written back to the server | #11, merged | A host parameter read while the message thread is applying a burst is no longer taken for a host move; the next block decides. |
-| 2.12 Boolean resent against a server that echoes | #13, open | The state last sent is forgotten only when the server says another state, as the report suggests. The echo of the same state changes nothing. |
+| 2.12 Boolean resent against a server that echoes | #13, merged | The state last sent is forgotten only when the server says another state, as the report suggests. The echo of the same state changes nothing. |
 
 ### Waiting for libossia
 
