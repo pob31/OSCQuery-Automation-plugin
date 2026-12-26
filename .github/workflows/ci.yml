@@ -283,7 +283,9 @@ jobs:
           cp tests/validators.registry.json "$RUNNER_TEMP/oqa-validators.json"
           export OQA_SETTINGS_FILE="$RUNNER_TEMP/oqa-validators.json"
           curl -sSL -o pluginval.zip "$PLUGINVAL_URL/pluginval_Windows.zip"
-          unzip -q pluginval.zip -d pluginval
+          # Windows' own tar reads zips; the runner image dropped unzip (20261213).
+          mkdir pluginval
+          "$SYSTEMROOT/System32/tar.exe" -xf pluginval.zip -C pluginval
           ./pluginval/pluginval.exe --strictness-level 5 --validate-in-process \
             --timeout-ms 300000 --validate "build/ci-windows/$PLUGIN_DIR/VST3/$PLUGIN_NAME.vst3"
           ./pluginval/pluginval.exe --strictness-level 5 --validate-in-process \
@@ -295,7 +297,8 @@ jobs:
           cp tests/validators.registry.json "$RUNNER_TEMP/oqa-validators.json"
           export OQA_SETTINGS_FILE="$RUNNER_TEMP/oqa-validators.json"
           curl -sSL -o clap-validator.zip "$CLAP_VALIDATOR_URL/$CLAP_VALIDATOR_BUILD-windows.zip"
-          unzip -q clap-validator.zip -d clap-validator
+          mkdir clap-validator
+          "$SYSTEMROOT/System32/tar.exe" -xf clap-validator.zip -C clap-validator
           CV=$(find clap-validator -type f -name 'clap-validator*.exe' | head -1)
           "$CV" validate "build/ci-windows/$CLAP_DIR/$CLAP_NAME"
 
